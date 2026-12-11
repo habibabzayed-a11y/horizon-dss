@@ -4,57 +4,325 @@ import streamlit as st
 from dss_core import DSSInputError, decision_analysis, decision_matrix
 
 st.set_page_config(
-    page_title="DSS — Horizon Travels & Resorts",
-    page_icon="📊",
+    page_title="Horizon DSS // Decision Console",
+    page_icon="⌘",
     layout="wide",
 )
 
-# --- UI Styling ---
+# --- Developer Console Styling ---
 st.markdown(
     """
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
+
+        :root {
+            --dss-bg: #070b12;
+            --dss-panel: #0d1420;
+            --dss-panel-alt: #111b29;
+            --dss-border: #233147;
+            --dss-text: #dbe7f5;
+            --dss-muted: #8292a8;
+            --dss-accent: #30d5a8;
+            --dss-accent-blue: #58a6ff;
+        }
+
         .stApp {
-            background-color: #f4f7fb;
+            background:
+                radial-gradient(circle at 85% 5%, rgba(88, 166, 255, 0.10), transparent 24rem),
+                radial-gradient(circle at 10% 70%, rgba(48, 213, 168, 0.07), transparent 28rem),
+                linear-gradient(rgba(48, 213, 168, 0.018) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(48, 213, 168, 0.018) 1px, transparent 1px),
+                var(--dss-bg);
+            background-size: auto, auto, 28px 28px, 28px 28px;
+            color: var(--dss-text);
+            font-family: "Inter", sans-serif;
         }
-        .top-company-box {
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0369a1 100%);
-            color: #ffffff;
-            padding: 22px 28px;
-            border-radius: 14px;
-            margin-bottom: 22px;
-            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+
+        [data-testid="stHeader"] {
+            background: transparent;
         }
-        .top-company-box h1 {
-            color: #ffffff;
+
+        [data-testid="stToolbar"] {
+            right: 1rem;
+        }
+
+        [data-testid="stSidebar"] {
+            background: #090f18;
+            border-right: 1px solid var(--dss-border);
+        }
+
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+            color: var(--dss-muted);
+        }
+
+        h1, h2, h3, [data-testid="stMetricLabel"], .part-badge,
+        .console-status, .top-company-box {
+            font-family: "IBM Plex Mono", monospace;
+        }
+
+        h1, h2, h3 {
+            color: var(--dss-text) !important;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.35rem;
+        }
+
+        .section-title {
+            --section-accent: var(--dss-accent);
+            position: relative;
+            margin: 0 0 14px;
+            padding: 10px 14px 10px 18px;
+            border: 1px solid var(--dss-border);
+            border-left: 3px solid var(--section-accent);
+            border-radius: 6px;
+            background: linear-gradient(90deg, color-mix(in srgb, var(--section-accent) 10%, transparent), transparent 55%);
+        }
+
+        .section-title h2 {
+            color: var(--section-accent) !important;
             margin: 0;
-            font-size: 2rem;
-            font-weight: 700;
+            font-family: "IBM Plex Mono", monospace;
+            font-size: 1.25rem;
         }
+
+        .section-title::after {
+            content: "";
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--section-accent);
+            box-shadow: 0 0 12px var(--section-accent);
+            transform: translateY(-50%);
+        }
+
+        .section-config {
+            --section-accent: #30d5a8;
+        }
+
+        .section-data {
+            --section-accent: #58a6ff;
+        }
+
+        .section-run {
+            --section-accent: #c084fc;
+        }
+
+        .section-output {
+            --section-accent: #f59e0b;
+        }
+
+        h3 {
+            font-size: 1.05rem;
+        }
+
+        .block-container {
+            max-width: 1480px;
+            padding-top: 1.5rem;
+        }
+
+        .top-company-box {
+            position: relative;
+            overflow: hidden;
+            background:
+                linear-gradient(90deg, rgba(48, 213, 168, 0.08), transparent 45%),
+                linear-gradient(120deg, #0d1420 0%, #0b1d26 100%);
+            color: var(--dss-text);
+            padding: 24px 28px 20px;
+            border: 1px solid var(--dss-border);
+            border-left: 3px solid var(--dss-accent);
+            border-radius: 8px;
+            margin-bottom: 18px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        }
+
+        .top-company-box::after {
+            content: "HORIZON_DSS // BUILD 2.4";
+            position: absolute;
+            right: 24px;
+            top: 18px;
+            color: #4f627a;
+            font-size: 0.68rem;
+            letter-spacing: 0.12em;
+        }
+
+        .top-company-box h1 {
+            color: var(--dss-text);
+            margin: 0;
+            font-size: 1.65rem;
+            font-weight: 600;
+        }
+
+        .top-company-box p {
+            color: var(--dss-muted);
+            margin: 7px 0 0;
+            font-family: "IBM Plex Mono", monospace;
+            font-size: 0.78rem;
+        }
+
+        .console-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--dss-muted);
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            margin: 0 0 18px;
+        }
+
+        .console-status::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            background: var(--dss-accent);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(48, 213, 168, 0.7);
+        }
+
         .part-badge {
             display: inline-block;
-            background-color: #e0f2fe;
-            color: #0369a1;
-            font-weight: 700;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            margin-bottom: 6px;
+            background-color: rgba(48, 213, 168, 0.08);
+            color: var(--dss-accent);
+            border: 1px solid rgba(48, 213, 168, 0.28);
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
         }
+
+        .module-label {
+            color: #58708f;
+            font-family: "IBM Plex Mono", monospace;
+            font-size: 0.68rem;
+            letter-spacing: 0.11em;
+            text-transform: uppercase;
+            margin: 0 0 6px;
+        }
+
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: var(--dss-panel);
+            border: 1px solid var(--dss-border);
+            border-radius: 8px;
+            padding: 18px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+        }
+
         [data-testid="stMetric"] {
-            background-color: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #1d4ed8;
-            border-radius: 12px;
+            background: var(--dss-panel);
+            border: 1px solid var(--dss-border);
+            border-top: 2px solid var(--dss-accent);
+            border-radius: 8px;
             padding: 14px 18px;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+            transition: border-color 180ms ease, transform 180ms ease;
         }
+
+        [data-testid="stMetric"]:hover {
+            border-color: #3a4d66;
+            transform: translateY(-1px);
+        }
+
+        [data-testid="stMetricLabel"], [data-testid="stMetricDelta"] {
+            color: var(--dss-muted) !important;
+            font-size: 0.75rem;
+        }
+
+        [data-testid="stMetricValue"] {
+            color: var(--dss-text);
+            font-family: "IBM Plex Mono", monospace;
+        }
+
+        [data-testid="stDataFrame"], [data-testid="stDataEditor"] {
+            border: 1px solid var(--dss-border);
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.02);
+        }
+
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 6px;
+            border-bottom: 1px solid var(--dss-border);
+        }
+
+        .stTabs [data-baseweb="tab"] {
+            background: transparent;
+            color: var(--dss-muted);
+            border-radius: 6px 6px 0 0;
+            font-family: "IBM Plex Mono", monospace;
+            font-size: 0.78rem;
+            padding: 10px 14px;
+        }
+
+        .stTabs [aria-selected="true"] {
+            color: var(--dss-accent);
+            border-bottom: 2px solid var(--dss-accent);
+        }
+
+        .stTextInput input, .stNumberInput input, .stTextArea textarea {
+            background: #09111c;
+            color: var(--dss-text);
+            border: 1px solid var(--dss-border);
+            border-radius: 6px;
+            font-family: "IBM Plex Mono", monospace;
+            transition: border-color 160ms ease, box-shadow 160ms ease;
+        }
+
+        .stTextInput input:focus, .stNumberInput input:focus,
+        .stTextArea textarea:focus {
+            border-color: var(--dss-accent);
+            box-shadow: 0 0 0 1px rgba(48, 213, 168, 0.35);
+        }
+
         .stButton > button[kind="primary"] {
-            background: linear-gradient(135deg, #1d4ed8 0%, #0369a1 100%);
-            color: #ffffff;
-            border: none;
-            border-radius: 10px;
+            background: var(--dss-accent);
+            color: #04130f;
+            border: 1px solid var(--dss-accent);
+            border-radius: 6px;
             padding: 0.6rem 1.8rem;
             font-weight: 600;
+            font-family: "IBM Plex Mono", monospace;
+            letter-spacing: 0.02em;
+            box-shadow: 0 0 22px rgba(48, 213, 168, 0.15);
+        }
+
+        .stButton > button[kind="primary"]:hover {
+            background: #67e7c5;
+            border-color: #67e7c5;
+        }
+
+        .stAlert {
+            background: var(--dss-panel-alt);
+            border: 1px solid var(--dss-border);
+            color: var(--dss-text);
+            border-radius: 6px;
+        }
+
+        [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+            background: rgba(48, 213, 168, 0.11);
+            border: 1px solid rgba(48, 213, 168, 0.28);
+            color: var(--dss-accent);
+            font-family: "IBM Plex Mono", monospace;
+        }
+
+        ::selection {
+            background: rgba(48, 213, 168, 0.28);
+            color: #ffffff;
+        }
+
+        hr {
+            border-color: var(--dss-border);
+        }
+
+        .stCaption, [data-testid="stCaptionContainer"] {
+            color: var(--dss-muted) !important;
+            font-family: "IBM Plex Mono", monospace;
+            font-size: 0.75rem;
         }
     </style>
     """,
@@ -94,35 +362,43 @@ company_placeholder.markdown(
     f"""
     <div class="top-company-box">
         <h1>{company_name}</h1>
+        <p>DECISION SUPPORT SYSTEM // ACTIVE WORKSPACE</p>
     </div>
     """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    '<div class="console-status">RUNTIME ONLINE · ENGINE READY · INTERACTIVE MODE</div>',
     unsafe_allow_html=True,
 )
 
 # =====================================================================
 # A. Problem Definition
 # =====================================================================
-st.markdown('<div class="part-badge">PART A</div>', unsafe_allow_html=True)
-st.header("A. Problem Definition")
+st.markdown('<div class="part-badge">01 / CONFIG</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="section-title section-config"><h2>Problem Configuration</h2></div>',
+    unsafe_allow_html=True,
+)
+st.markdown('<p class="module-label">module: input.workspace</p>', unsafe_allow_html=True)
 
-col_a1, col_a2 = st.columns([1, 1.3])
-with col_a1:
-    company_name = st.text_input("Company / Organization", value="Horizon Travels & Resorts")
-    budget_m = st.number_input("CAPEX Budget ($ Millions)", value=12.0, step=0.5)
-    num_alternatives = int(
-        st.number_input("Number of Alternatives", min_value=2, max_value=10, value=4, step=1)
-    )
-with col_a2:
-    problem_desc = st.text_area(
-        "Business Problem",
-        value="Select the optimal destination among four competing Egyptian tourism hubs for launching a new flagship resort.",
-        height=155,
-    )
+company_name = st.text_input("Company / Organization", value="Horizon Travels & Resorts")
+budget_m = st.number_input("CAPEX Budget ($ Millions)", value=12.0, step=0.5)
+num_alternatives = int(
+    st.number_input("Number of Alternatives", min_value=2, max_value=10, value=4, step=1)
+)
+problem_desc = st.text_area(
+    "Business Problem",
+    value="Select the optimal destination among four competing Egyptian tourism hubs for launching a new flagship resort.",
+    height=155,
+)
 
 company_placeholder.markdown(
     f"""
     <div class="top-company-box">
         <h1>{company_name.strip() if company_name.strip() else "Company / Organization"}</h1>
+        <p>DECISION SUPPORT SYSTEM // ACTIVE WORKSPACE</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -135,15 +411,13 @@ default_alt_names = [
     "A4: Luxor",
 ]
 
-st.subheader("Alternatives Names")
-alt_cols = st.columns(min(num_alternatives, 4))
+st.subheader("Alternative Registry")
 alternatives = []
 for i in range(num_alternatives):
     default_val = default_alt_names[i] if i < len(default_alt_names) else f"A{i+1}: Alternative {i+1}"
-    with alt_cols[i % len(alt_cols)]:
-        alt_name = st.text_input(f"Alternative {i+1}", value=default_val, key=f"alt_name_{i}")
-        if alt_name.strip():
-            alternatives.append(alt_name.strip())
+    alt_name = st.text_input(f"Alternative {i+1}", value=default_val, key=f"alt_name_{i}")
+    if alt_name.strip():
+        alternatives.append(alt_name.strip())
 
 if len(alternatives) < 2:
     st.warning("Please enter at least two alternatives.")
@@ -154,11 +428,15 @@ st.divider()
 # =====================================================================
 # B. Data Input
 # =====================================================================
-st.markdown('<div class="part-badge">PART B</div>', unsafe_allow_html=True)
-st.header("B. Data Input")
+st.markdown('<div class="part-badge">02 / DATA</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="section-title section-data"><h2>Data Pipeline</h2></div>',
+    unsafe_allow_html=True,
+)
+st.markdown('<p class="module-label">module: decision.datasets</p>', unsafe_allow_html=True)
 
 tab_matrix, tab_risk = st.tabs(
-    ["Technique 1: Weighted Decision Matrix", "Technique 2: Uncertainty & Risk (EMV)"]
+    ["matrix.engine", "risk.engine"]
 )
 
 with tab_matrix:
@@ -206,8 +484,12 @@ st.divider()
 # =====================================================================
 # C. Apply Decision Techniques
 # =====================================================================
-st.markdown('<div class="part-badge">PART C</div>', unsafe_allow_html=True)
-st.header("C. Apply Decision Techniques")
+st.markdown('<div class="part-badge">03 / EXECUTE</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="section-title section-run"><h2>Analysis Runner</h2></div>',
+    unsafe_allow_html=True,
+)
+st.markdown('<p class="module-label">module: decision.compute</p>', unsafe_allow_html=True)
 
 selected_techniques = st.multiselect(
     "Select Decision Techniques to Apply",
@@ -267,55 +549,53 @@ if calculate_clicked:
     # =====================================================================
     # D. Results & Recommendation
     # =====================================================================
-    st.markdown('<div class="part-badge">PART D</div>', unsafe_allow_html=True)
-    st.header("D. Results & Recommendation")
+    st.markdown('<div class="part-badge">04 / OUTPUT</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="section-title section-output"><h2>Analysis Output</h2></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<p class="module-label">module: decision.results</p>', unsafe_allow_html=True)
 
-    m_cols = st.columns(3)
-    col_idx = 0
     if matrix_res is not None:
         best_m_str = ", ".join(matrix_res.best)
         top_score = matrix_res.table.loc[matrix_res.best[0], "Total Score"]
-        m_cols[col_idx].metric("Best Alternative (Matrix)", best_m_str, f"Score: {top_score:.4f}")
-        col_idx += 1
+        st.metric("Best Alternative (Matrix)", best_m_str, f"Score: {top_score:.4f}")
 
     if risk_res is not None:
         best_e_str = ", ".join(risk_res.decisions["EMV"])
         top_emv = risk_res.summary.loc[risk_res.decisions["EMV"][0], "EMV"]
-        m_cols[col_idx].metric("Best Alternative (EMV)", best_e_str, f"EMV: ${top_emv:.4f}M")
-        col_idx += 1
+        st.metric("Best Alternative (EMV)", best_e_str, f"EMV: ${top_emv:.4f}M")
 
-    m_cols[col_idx].metric("CAPEX Budget", f"${budget_m:.1f}M", f"{len(alternatives)} Alternatives")
+    st.metric("CAPEX Budget", f"${budget_m:.1f}M", f"{len(alternatives)} Alternatives")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
     if matrix_res is not None and risk_res is not None:
-        d_col1, d_col2 = st.columns(2)
-        with d_col1:
-            st.subheader("Ranking of Alternatives (Decision Matrix)")
-            st.dataframe(matrix_res.table.reset_index(names="Alternative"), width="stretch", hide_index=True)
-            st.bar_chart(matrix_res.table["Total Score"], color="#1d4ed8")
-        with d_col2:
-            st.subheader("Ranking of Alternatives (Uncertainty & Risk)")
-            st.dataframe(risk_res.summary.reset_index(names="Alternative"), width="stretch", hide_index=True)
-            st.bar_chart(risk_res.summary["EMV"], color="#0369a1")
+        st.subheader("ranking.matrix")
+        st.dataframe(matrix_res.table.reset_index(names="Alternative"), width="stretch", hide_index=True)
+        st.bar_chart(matrix_res.table["Total Score"], color="#30d5a8")
 
-        st.subheader("Regret Matrix")
+        st.subheader("ranking.risk")
+        st.dataframe(risk_res.summary.reset_index(names="Alternative"), width="stretch", hide_index=True)
+        st.bar_chart(risk_res.summary["EMV"], color="#58a6ff")
+
+        st.subheader("matrix.regret")
         st.dataframe(risk_res.regret.reset_index(names="Alternative"), width="stretch", hide_index=True)
 
     elif matrix_res is not None:
-        st.subheader("Ranking of Alternatives (Decision Matrix)")
+        st.subheader("ranking.matrix")
         st.dataframe(matrix_res.table.reset_index(names="Alternative"), width="stretch", hide_index=True)
-        st.bar_chart(matrix_res.table["Total Score"], color="#1d4ed8")
+        st.bar_chart(matrix_res.table["Total Score"], color="#30d5a8")
 
     elif risk_res is not None:
-        st.subheader("Ranking of Alternatives (Uncertainty & Risk)")
+        st.subheader("ranking.risk")
         st.dataframe(risk_res.summary.reset_index(names="Alternative"), width="stretch", hide_index=True)
-        st.bar_chart(risk_res.summary["EMV"], color="#0369a1")
+        st.bar_chart(risk_res.summary["EMV"], color="#58a6ff")
 
-        st.subheader("Regret Matrix")
+        st.subheader("matrix.regret")
         st.dataframe(risk_res.regret.reset_index(names="Alternative"), width="stretch", hide_index=True)
 
-    st.subheader("Explanation of the Recommended Decision")
+    st.subheader("recommendation.output")
     if matrix_res is not None and risk_res is not None:
         best_m_str = ", ".join(matrix_res.best)
         best_e_str = ", ".join(risk_res.decisions["EMV"])
